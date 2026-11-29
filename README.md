@@ -35,10 +35,6 @@ you can make an object and it's children a collision shape by adding a custom pr
 There are now buttons under the object properties panel for quickly adding these properties to your object.
 
 ## Notes
-### I'm trying to export just an armature and it's animations, by using the setting to only export selected objects. however, I get an error.
-omUlette is built in a way that can only generated animated objects in an egg file by first iterating through non-armature objects, and saving those that have an armature deformation for later.
-I'd love to fix this so an armature without geometry could be exported, but that would require that the whole plugin be more or less rewritten from scratch.
-
 ### I'm exporting an animated character with the "Collapse Character Nodes" not ticked, but the final animation looks distorted!
 This is because a panda3d character (That's the name of the class responsible for animation behind the actor class) expects that the origin of all geometry distorted by a skeleton to be the same as that of the skeleton itself.
 (note: the origin of a skeleton in an egg file is really just the offset of all the top-level bones).
