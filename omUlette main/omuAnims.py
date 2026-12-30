@@ -2,7 +2,7 @@ from math import degrees
 import bpy
 
 
-def gen_anim_egg_string(armDict, armatures, armMems, collapse_nodes):
+def gen_anim_egg_string(armDict, armatures, armMems, collapse_nodes):#armatures are objects, not armature data. The two can have different names!
     #print("beginning armiture writing")
 
 
@@ -18,7 +18,7 @@ def gen_anim_egg_string(armDict, armatures, armMems, collapse_nodes):
 
         knownBones = []        
 
-        for bone in arm.bones:
+        for bone in arm.data.bones:
             if (bone.name in armDict[arm.name]) and not (bone.name in knownBones):
                 if bone.parent:#This loop is only for top level bones. writeBoneEgg handles hierarchy.
                     #print(bone.name + 'has parent')
@@ -94,40 +94,35 @@ def action_bone_names(action):#Names of all the bones this action animates
 
 def find_action_armature(action, armatures):
     #Actions don't know who uses them, so we have to ask every armature. Best evidence first.
-    animated = [arm for arm in armatures if bpy.data.objects[arm.name].animation_data]#Rather hacky to try and grab the armature object, but documentation is lying about whether you can access animation data from armature(ID)
+    animated = [arm for arm in armatures if arm.animation_data]
 
     for arm in animated:#Pushed down to an NLA track
-        for track in bpy.data.objects[arm.name].animation_data.nla_tracks:
+        for track in arm.animation_data.nla_tracks:
             for strip in track.strips:
                 if strip.action == action:
                     return arm
 
     for arm in animated:#The active action
-        if bpy.data.objects[arm.name].animation_data.action == action:
+        if arm.animation_data.action == action:
             return arm
 
     #Not assigned to anything right now. Use it only if there is exactly one skeleton with all of its bones, otherwise we'd be guessing.
     boneNames = action_bone_names(action)
-    matches = [arm for arm in armatures if boneNames and all(name in arm.bones for name in boneNames)]
+    matches = [arm for arm in armatures if boneNames and all(name in arm.data.bones for name in boneNames)]
     return matches[0] if len(matches) == 1 else None
 
 
 ########################ANIMATION EGG GENERATOR###################################
-from copy import deepcopy
 def action2anim(armatures, actionProps, filepath, fps, restPose):
     eggStr = "\n"
-    arms = {}
-    
     for arm in armatures:
-        arms[clean_name(arm.name)] = parse_bone_children(arm)
-
         if restPose:#Export rest pose as one frame animation
-            curvedArm = parse_rest_pose(deepcopy(arms[clean_name(arm.name)]), bpy.data.objects[arm.name])
+            curvedArm = parse_rest_pose(parse_bone_children(arm), arm)
 
             animStr = "\n<Table> {\n <Bundle> " + clean_name(arm.name) + "_rest_pose {"
             animStr += "\n  <Table> \"<skeleton>\" {\n"
         
-            for bone in arm.bones:
+            for bone in arm.data.bones:
                 if bone.parent:
                     continue
                 else:
@@ -148,12 +143,12 @@ def action2anim(armatures, actionProps, filepath, fps, restPose):
             #bpy.context.active_operator.report({"WARNING"}, "Warning! cannot find assosiated armature for action " + action.name)
             continue
         
-        curvedArm = parse_anim_values(action, deepcopy(arms[clean_name(armature.name)]), bpy.data.objects[armature.name])#We get a dictionary of both hierarchy (done above) and the curves used for each property of bones
+        curvedArm = parse_anim_values(action, parse_bone_children(armature), armature)#We get a dictionary of both hierarchy (done above) and the curves used for each property of bones
     
         animStr = "\n<Table> {\n <Bundle> " + (clean_name(action.name) if prop.filePlace == 'OP1' else clean_name(armature.name)) + " {"
         animStr += "\n  <Table> \"<skeleton>\" {\n"
         
-        for bone in armature.bones:
+        for bone in armature.data.bones:
             if bone.parent:
                 continue
             else:
@@ -235,7 +230,7 @@ def write_joints(bone, armDict, fps, level = 3):
 def parse_bone_children(arm):#This is an artifact, but I can't remove it because it means rewriting a lot and it's output is still kinda nessicary, even if it no longer deserves it's own function.
     #{'bone1':{'translation':{"x":"3 4 1",...}, 'bone2'...}
     boneDict = {}
-    for bone in arm.bones:
+    for bone in arm.data.bones:
         cName = clean_name(bone.name)
         if cName not in boneDict:
             boneDict[cName] = {'translation':{'x':"", 'y':"", 'z':""}, 'rotation':{'r':"", 'p':"", 'h':""}, 'scale':{'x':"", 'y':"", 'z':""}}
