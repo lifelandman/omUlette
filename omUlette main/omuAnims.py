@@ -160,7 +160,7 @@ def action2anim(armatures, actionProps, filepath, fps, restPose):
             eggStr += animStr
         else:
             animStr = "<CoordinateSystem> { Z-Up }\n\n\n" + animStr
-            f = open(filepath + "_" + clean_name(action.name) + ".egg", 'w', encoding='utf-8')
+            f = open(filepath + "_" + clean_file_name(action.name) + ".egg", 'w', encoding='utf-8')
             f.write(animStr)
             f.close()
     return eggStr
@@ -316,4 +316,7 @@ def parse_rest_pose(boneDict, armObj):
 ##Utility tool
 def clean_name(name):
     return name.replace(' ', '_')
+
+def clean_file_name(name):#Actions can have names like "walk/run", which would point to another directory
+    return re.sub(r'[\\/:*?"<>|]', '_', clean_name(name))
     
