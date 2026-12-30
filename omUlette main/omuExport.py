@@ -122,6 +122,7 @@ class export_egg(Operator, ExportHelper):
         for action in bpy.data.actions:
             for slot in action.slots:
                 channelbag = anim_utils.action_get_channelbag_for_slot(action, slot)#I don't like you I don't wanna be your friend
+                if channelbag is None: continue#Slot without any animation
                 #Make accessing stuff follow a natural logical flow.
                 #If I need to use an entire different module to get what I need in a simple manner,
                 #insults

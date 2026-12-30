@@ -176,10 +176,9 @@ def childProcess(objects, known_objects, known_names, texture_path, using_anim, 
 
                 anim_check = True
                 #Gather armature Bone Names
-                arm = arm.data#go from object to armature
                 boneNames = []
 
-                for bone in arm.bones:
+                for bone in arm.data.bones:
                     boneNames.append(bone.name)
                 #Gather Mesh vertex groups
                 vgroups = {}
@@ -369,15 +368,15 @@ def write_egg_string(texture_path, export_options, using_anim, restPose, skip_UU
     armMems = {}
     #print(armMemDict)
     if using_anim:
-        for obj in bpy.data.objects:
-            if not obj.type == "ARMATURE": continue
-            armMems[obj.name] = childProcess(armMemDict[obj.name], [], known_names, texture_path, True, armDict, armMemDict, True, {}, indent = 1)
-        armString = omuAnims.gen_anim_egg_string(armDict, bpy.data.armatures, armMems, collapse_nodes)
+        armatures = [obj for obj in bpy.data.objects if obj.type == "ARMATURE"]
+        for obj in armatures:
+            armMems[obj.name] = childProcess(armMemDict.get(obj.name, []), [], known_names, texture_path, True, armDict, armMemDict, True, {}, indent = 1)
+        armString = omuAnims.gen_anim_egg_string(armDict, armatures, armMems, collapse_nodes)
     
         egg_string += armString
 
     if using_anim:
-        egg_string += omuAnims.action2anim(bpy.data.armatures, actionProps, filepath, bpy.context.scene.render.fps, restPose)
+        egg_string += omuAnims.action2anim(armatures, actionProps, filepath, bpy.context.scene.render.fps, restPose)
     
     return global_string + egg_string
                     
