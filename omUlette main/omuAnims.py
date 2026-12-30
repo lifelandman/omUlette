@@ -78,6 +78,40 @@ def write_bone_egg(eggStr, bone, boneDict, indent, knownBones):
     return eggStr
 
 
+########################FIND THE ARMATURE OF AN ACTION#############################
+import re
+def action_bone_names(action):#Names of all the bones this action animates
+    names = set()
+    for layer in action.layers:
+        for strip in layer.strips:
+            for channelbag in strip.channelbags:
+                for fcurve in channelbag.fcurves:
+                    match = re.match(r'pose\.bones\["((?:[^"\\]|\\.)*)"\]', fcurve.data_path)
+                    if match:
+                        names.add(bpy.utils.unescape_identifier(match.group(1)))
+    return names
+
+
+def find_action_armature(action, armatures):
+    #Actions don't know who uses them, so we have to ask every armature. Best evidence first.
+    animated = [arm for arm in armatures if bpy.data.objects[arm.name].animation_data]#Rather hacky to try and grab the armature object, but documentation is lying about whether you can access animation data from armature(ID)
+
+    for arm in animated:#Pushed down to an NLA track
+        for track in bpy.data.objects[arm.name].animation_data.nla_tracks:
+            for strip in track.strips:
+                if strip.action == action:
+                    return arm
+
+    for arm in animated:#The active action
+        if bpy.data.objects[arm.name].animation_data.action == action:
+            return arm
+
+    #Not assigned to anything right now. Use it only if there is exactly one skeleton with all of its bones, otherwise we'd be guessing.
+    boneNames = action_bone_names(action)
+    matches = [arm for arm in armatures if boneNames and all(name in arm.bones for name in boneNames)]
+    return matches[0] if len(matches) == 1 else None
+
+
 ########################ANIMATION EGG GENERATOR###################################
 from copy import deepcopy
 def action2anim(armatures, actionProps, filepath, fps, restPose):
@@ -108,27 +142,11 @@ def action2anim(armatures, actionProps, filepath, fps, restPose):
         if not prop.export:#user has opted to decline this action
             continue
         
-        foundArm = False
-        loopCheck = False#If this is true, we've found a matching armature
-        for arm in armatures:#Find the armature that matches this action.
-            for track in bpy.data.objects[arm.name].animation_data.nla_tracks:#Rather hacky to try and grab the armature object, but documentation is lying about whether you can access animation data from armature(ID)
-                for strip in track.strips:
-                    if strip.action.name == action.name:
-                        armature = arm
-                        foundArm = True
-                        loopCheck = True
-                        break
-                if loopCheck:
-                    break
-            if loopCheck:
-                break
-        del loopCheck
-
-        if not foundArm:#Uh oh! no armature uses this action, so we can't structure the egg data!
+        armature = find_action_armature(action, armatures)
+        if armature is None:#Uh oh! no armature uses this action, so we can't structure the egg data!
             print("Warning! cannot find assosiated armature for action " + action.name)
             #bpy.context.active_operator.report({"WARNING"}, "Warning! cannot find assosiated armature for action " + action.name)
             continue
-        del foundArm#We've found an armature, and broken out of the loops, so we can now start processing.
         
         curvedArm = parse_anim_values(action, deepcopy(arms[clean_name(armature.name)]), bpy.data.objects[armature.name])#We get a dictionary of both hierarchy (done above) and the curves used for each property of bones
     
